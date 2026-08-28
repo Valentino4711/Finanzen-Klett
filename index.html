@@ -1137,11 +1137,11 @@ body.guest-mode select.cat-select-edit {
 
   <!-- ① Kontostände -->
   <div class="ov-section">
-    <div class="ov-head" style="--ov-accent:#3b82f6" onclick="toggleOv(this,'ovBodyKonten')">
+    <div class="ov-head collapsed" style="--ov-accent:#3b82f6" onclick="toggleOv(this,'ovBodyKonten')">
       <span class="ov-title">🏦 Aktuelle Kontostände</span>
       <span class="ov-chevron">▼</span>
     </div>
-    <div class="ov-body" id="ovBodyKonten">
+    <div class="ov-body collapsed" id="ovBodyKonten">
       <div class="kpi-grid">
         <div class="kpi-card" style="border-color:rgba(59,130,246,.4)">
           <div class="kpi-label">🏠 Hauptkonto</div>
@@ -1169,13 +1169,13 @@ body.guest-mode select.cat-select-edit {
 
   <!-- ④ Prognose-Grundlage / Frequenz-Verwaltung -->
   <div class="ov-section">
-    <div class="ov-head" style="--ov-accent:#f59e0b" onclick="toggleOv(this,'ovBodyFreq')">
+    <div class="ov-head collapsed" style="--ov-accent:#f59e0b" onclick="toggleOv(this,'ovBodyFreq')">
       <span class="ov-title">📊 Wiederkehrende Ausgaben & Einnahmen — Prognose-Grundlage</span>
       <span class="ov-meta" id="recYearTotal" style="font-size:.75rem;margin-left:auto;margin-right:.5rem"></span>
       <span class="ov-meta" style="opacity:.55">🤖 auto &nbsp;·&nbsp; ✏️ manuell</span>
       <span class="ov-chevron">▼</span>
     </div>
-    <div class="ov-body" id="ovBodyFreq">
+    <div class="ov-body collapsed" id="ovBodyFreq">
       <div class="table-wrap" style="margin:0">
         <table>
           <thead>
@@ -1218,7 +1218,7 @@ body.guest-mode select.cat-select-edit {
 
   <!-- ⑤ Geplante Ausgaben -->
   <div class="ov-section">
-    <div class="ov-head" style="--ov-accent:#14b8a6" onclick="toggleOv(this,'ovBodyPlanned')">
+    <div class="ov-head collapsed" style="--ov-accent:#14b8a6" onclick="toggleOv(this,'ovBodyPlanned')">
       <span class="ov-title">📅 Geplante Ausgaben — Vergangen &amp; Nächste 12 Monate</span>
       <div class="ov-head-controls" onclick="event.stopPropagation()">
         <select id="planYear" onchange="renderPlannedExpenses()" style="width:auto;font-size:.8rem;padding:.28rem .55rem"></select>
@@ -1227,7 +1227,7 @@ body.guest-mode select.cat-select-edit {
       </div>
       <span class="ov-chevron">▼</span>
     </div>
-    <div class="ov-body" id="ovBodyPlanned">
+    <div class="ov-body collapsed" id="ovBodyPlanned">
       <div class="table-wrap" style="margin:0">
         <table>
           <thead><tr>
@@ -1247,12 +1247,12 @@ body.guest-mode select.cat-select-edit {
 
   <!-- ④ Prognose & Cashflow — zusammengelegt -->
   <div class="ov-section">
-    <div class="ov-head" style="--ov-accent:#10b981" onclick="toggleOv(this,'ovBodyCash')">
+    <div class="ov-head collapsed" style="--ov-accent:#10b981" onclick="toggleOv(this,'ovBodyCash')">
       <span class="ov-title">📈 Prognose &amp; Cashflow</span>
       <span class="ov-meta" id="ovCashMeta" style="font-size:.75rem;margin-left:auto;margin-right:.5rem"></span>
       <span class="ov-chevron">▼</span>
     </div>
-    <div class="ov-body" id="ovBodyCash">
+    <div class="ov-body collapsed" id="ovBodyCash">
       <div class="kpi-grid">
         <div class="kpi-card" style="border-color:rgba(59,130,246,.4)">
           <div class="kpi-label">Empf. Transfer MK → HK</div>
@@ -8080,6 +8080,10 @@ async function publishToGist() {
       throw new Error(gistFehlertext(resp.status, err.message));
     }
     btns.forEach(b => { if(b){ b.disabled=false; b.textContent='✓ Veröffentlicht'; setTimeout(()=>{ b.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Veröffentlichen'; },2500); } });
+    const antwort = await resp.json().catch(() => ({}));
+    if (antwort?.owner?.login && APP.settings.gistOwner !== antwort.owner.login) {
+      APP.settings.gistOwner = antwort.owner.login; saveData(); updateGuestUrl();
+    }
     if (statusEl) { statusEl.style.color='var(--green)'; statusEl.textContent='✓ Erfolgreich veröffentlicht — '+new Date().toLocaleTimeString('de-DE'); }
   } catch(e) {
     btns.forEach(b => { if(b){ b.disabled=false; b.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Veröffentlichen'; } });
@@ -8088,7 +8092,10 @@ async function publishToGist() {
   }
 }
 
-async function loadFromGist(gistId) {
+// Lädt data.json aus dem Gist. Erster Weg ist die API; scheitert die auf
+// Netzwerkebene (Erweiterung, Filter, Firewall), wird die Rohdatei auf
+// gist.githubusercontent.com versucht — anderer Host, andere Filterregeln.
+async function loadFromGist(gistId, owner) {
   try {
     // Bewusst ohne eigene Header: 'Cache-Control' ist nicht CORS-freigegeben und
     // erzwingt eine vorgeschaltete OPTIONS-Anfrage. Scheitert die, meldet der
@@ -8111,7 +8118,19 @@ async function loadFromGist(gistId) {
     return JSON.parse(content);
   } catch(e) {
     console.error('Gist laden fehlgeschlagen:', e);
-    window.__gistFehler = netzFehlertext(e.message);   // für die Meldung in der Gastansicht
+    if (owner) {
+      try {
+        const roh = await fetch(`https://gist.githubusercontent.com/${owner}/${gistId}/raw/data.json?_=${Date.now()}`);
+        if (roh.ok) return JSON.parse(await roh.text());
+        window.__gistFehler = netzFehlertext(e.message) + ` (Ausweichweg: HTTP ${roh.status})`;
+        return null;
+      } catch (e2) {
+        window.__gistFehler = netzFehlertext(e.message) + ' Auch der Ausweichweg über '
+          + 'gist.githubusercontent.com kam nicht durch.';
+        return null;
+      }
+    }
+    window.__gistFehler = netzFehlertext(e.message);
     return null;
   }
 }
@@ -8159,6 +8178,7 @@ async function testGistZugang() {
     }
     const daten = await r.json().catch(() => ({}));
     konto = daten.login ? ` · Konto ${esc(daten.login)}` : '';
+    if (daten.login && APP.settings) { APP.settings.gistOwner = daten.login; saveData(); updateGuestUrl(); }
     const scopes = r.headers.get('x-oauth-scopes');
     if (scopes !== null && !/(^|,\s*)gist(,|$)/.test(scopes)) {
       zeig('var(--red)', `✗ Der Token hat den gist-Scope nicht (vorhanden: ${esc(scopes || 'keine')}). `
@@ -8239,7 +8259,8 @@ function updateGuestUrl() {
   }
 
   const basis = guestUrlBasis();
-  const url   = `${basis}?guest=1&gist=${gistId}`;
+  const owner = APP.settings?.gistOwner ? `&owner=${encodeURIComponent(APP.settings.gistOwner)}` : '';
+  const url   = `${basis}?guest=1&gist=${gistId}${owner}`;
   urlEl.value = url;
   if (openEl) { openEl.style.display = ''; openEl.href = url; }
 
@@ -8290,7 +8311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     banner.style.cssText = 'position:fixed;top:0;left:0;right:0;background:var(--surface2);color:var(--text2);text-align:center;font-size:.78rem;padding:.35rem;z-index:8888;border-bottom:1px solid var(--border)';
     banner.textContent = '⏳ Daten werden geladen…';
     document.body.appendChild(banner);
-    const gistData = await loadFromGist(gistParam);
+    const gistData = await loadFromGist(gistParam, urlParams.get('owner') || '');
     if (gistData) {
       APP = gistData;
       banner.textContent = '✓ Live-Daten geladen · Gastansicht';
