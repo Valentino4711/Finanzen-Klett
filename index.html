@@ -8096,7 +8096,10 @@ async function loadFromGist(gistId) {
         'Cache-Control': 'no-cache'
       }
     });
-    if (!resp.ok) throw new Error(`Gist nicht erreichbar (HTTP ${resp.status})`);
+    if (!resp.ok) {
+      const info = await resp.json().catch(() => ({}));
+      throw new Error(gistFehlertext(resp.status, info.message));
+    }
     const data = await resp.json();
     const file = data.files?.['data.json'];
     if (!file) throw new Error('data.json nicht im Gist gefunden');
@@ -8110,6 +8113,7 @@ async function loadFromGist(gistId) {
     return JSON.parse(content);
   } catch(e) {
     console.error('Gist laden fehlgeschlagen:', e);
+    window.__gistFehler = e.message;   // für die Meldung in der Gastansicht
     return null;
   }
 }
@@ -8206,7 +8210,9 @@ function loadGistSettingsUI() {
 // sonst die aktuelle Adresse — bei einer lokal geöffneten Datei ist das ein
 // file:///-Pfad, der nur auf diesem Rechner funktioniert.
 function guestUrlBasis() {
-  const eigene = (APP.settings?.hostBase || '').trim();
+  // Toleriert eine versehentlich komplett eingefügte Gast-URL: alles ab dem
+  // Fragezeichen oder Rautezeichen fliegt raus, sonst stünde ?guest=… zweimal drin.
+  const eigene = (APP.settings?.hostBase || '').trim().split(/[?#]/)[0];
   if (eigene) return eigene.replace(/\/+$/, '') + (/\.html?$/i.test(eigene) ? '' : '/index.html');
   return window.location.href.split('?')[0];
 }
@@ -8285,7 +8291,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       setTimeout(() => banner.remove(), 3000);
     } else {
       banner.style.color = 'var(--red)';
-      banner.textContent = '✗ Daten konnten nicht geladen werden';
+      banner.style.whiteSpace = 'normal';
+      banner.style.padding = '.5rem 1rem';
+      banner.textContent = '✗ Daten konnten nicht geladen werden — '
+        + (window.__gistFehler || 'unbekannter Fehler');
     }
     if (!APP.transactions) APP.transactions = {};
     if (!APP.settings)     APP.settings     = { chfRate: 1.03 };
