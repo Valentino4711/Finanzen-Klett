@@ -8090,12 +8090,10 @@ async function publishToGist() {
 
 async function loadFromGist(gistId) {
   try {
-    const resp = await fetch(`https://api.github.com/gists/${gistId}?_=${Date.now()}`, {
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'Cache-Control': 'no-cache'
-      }
-    });
+    // Bewusst ohne eigene Header: 'Cache-Control' ist nicht CORS-freigegeben und
+    // erzwingt eine vorgeschaltete OPTIONS-Anfrage. Scheitert die, meldet der
+    // Browser nur "Failed to fetch". Der Zeitstempel in der URL reicht gegen den Cache.
+    const resp = await fetch(`https://api.github.com/gists/${gistId}?_=${Date.now()}`);
     if (!resp.ok) {
       const info = await resp.json().catch(() => ({}));
       throw new Error(gistFehlertext(resp.status, info.message));
@@ -8113,12 +8111,21 @@ async function loadFromGist(gistId) {
     return JSON.parse(content);
   } catch(e) {
     console.error('Gist laden fehlgeschlagen:', e);
-    window.__gistFehler = e.message;   // für die Meldung in der Gastansicht
+    window.__gistFehler = netzFehlertext(e.message);   // für die Meldung in der Gastansicht
     return null;
   }
 }
 
 // Übersetzt den HTTP-Status in die tatsächliche Ursache.
+// Netzwerkfehler haben keinen Status — der Browser sagt nur "Failed to fetch".
+function netzFehlertext(meldung) {
+  return /failed to fetch|networkerror|load failed/i.test(meldung || '')
+    ? 'Die Verbindung zu api.github.com kam nicht zustande. Meist blockiert das eine '
+      + 'Browser-Erweiterung (Werbe- oder Trackingblocker), eine Firewall oder ein fehlendes Netz. '
+      + 'Prüfen: api.github.com/gists/<ID> direkt im Browser öffnen, notfalls in einem privaten Fenster.'
+    : (meldung || 'Unbekannter Fehler');
+}
+
 function gistFehlertext(status, meldung) {
   if (status === 401) return 'Token ungültig (401 Bad credentials). Der Token existiert nicht mehr, '
     + 'ist abgelaufen oder wurde falsch kopiert — bitte unter github.com/settings/tokens einen neuen '
